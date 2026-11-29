@@ -80,13 +80,18 @@
         down: [0, -1, 0]
     };
 
+    function guiRotation(model) {
+        const rotation = model.display?.gui?.rotation || DEFAULT_GUI.rotation;
+        // Convert wall inventory yaw into the preview camera's left/right convention.
+        return model.wallInventory ? [rotation[0], -rotation[1], rotation[2]] : rotation;
+    }
+
     function computeViewShade(faceName, model) {
         const THREE = getThree();
         const base = FACE_NORMAL[faceName];
         if (!base) return 0.8;
 
-        const gui = (model.display && model.display.gui) || DEFAULT_GUI;
-        const rot = gui.rotation || DEFAULT_GUI.rotation;
+        const rot = guiRotation(model);
         const n = new THREE.Vector3(base[0], base[1], base[2]);
         n.applyEuler(new THREE.Euler(
             THREE.MathUtils.degToRad(rot[0]),
@@ -737,7 +742,7 @@
     function applyGuiTransform(obj, model) {
         const THREE = getThree();
         const gui = (model.display && model.display.gui) || DEFAULT_GUI;
-        const rot = gui.rotation || DEFAULT_GUI.rotation;
+        const rot = guiRotation(model);
         const trans = gui.translation || DEFAULT_GUI.translation;
         const scale = gui.scale || DEFAULT_GUI.scale;
         // MC：绕方块中心 (8,8,8) 依次绕 X、Y、Z 旋转（度）
