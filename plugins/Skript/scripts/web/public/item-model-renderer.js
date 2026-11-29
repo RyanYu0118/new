@@ -373,6 +373,7 @@
         if (json.textures) merged.textures = { ...merged.textures, ...json.textures };
         if (json.elements) merged.elements = json.elements;
         if (json.display) merged.display = { ...merged.display, ...json.display };
+        if (path === 'block/wall_inventory') merged.wallInventory = true;
 
         const parentPath = parentToPath(json.parent);
         const isGenerated = !json.elements && (
@@ -640,7 +641,9 @@
             shade,
             tintindex,
             doubleSide: renderAllFaces,
-            depthWrite: renderAllFaces
+            transparent: !model.wallInventory,
+            // The post and horizontal section intersect. Their opaque faces must occlude each other.
+            depthWrite: renderAllFaces || model.wallInventory === true
         };
         group.__meshes = group.__meshes || [];
         group.__meshes.push(meshHolder);
@@ -686,7 +689,7 @@
             const mat = new THREE.MeshBasicMaterial({
                 map: tex,
                 color: new THREE.Color(r, g, b),
-                transparent: true,
+                transparent: h.transparent,
                 // 单面绘制：背对机位的面不渲染（立方体约一半面被剔除，玻璃少画内侧面、减轻透明叠层）
                 side: (renderAllFaces || h.doubleSide) ? THREE.DoubleSide : THREE.FrontSide,
                 depthWrite: renderAllFaces ? true : (h.depthWrite !== false)
