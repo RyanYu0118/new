@@ -647,14 +647,14 @@ let materialNameIndexCache = null;
 let materialNameIndexMtime = 0;
 let chineseNameIndexCache = null;
 let chineseDisplayNameCache = null;
+const SHOP_ZH_LANG_PATH = path.join(PUBLIC_DIR, '26.3', 'assets', 'minecraft', 'lang', 'zh_cn.json');
 
 function loadChineseDisplayNames() {
     if (chineseDisplayNameCache) {
         return chineseDisplayNameCache;
     }
     const map = {};
-    const langPath = path.join(PUBLIC_DIR, '26.1.2', 'assets', 'minecraft', 'lang', 'zh_cn.json');
-    const lang = loadJsonFile(langPath, {});
+    const lang = loadJsonFile(SHOP_ZH_LANG_PATH, {});
     Object.keys(lang).forEach((key) => {
         if (!key.startsWith('item.minecraft.') && !key.startsWith('block.minecraft.')) {
             return;
@@ -673,8 +673,7 @@ function loadChineseNameIndex() {
         return chineseNameIndexCache;
     }
     const index = new Map();
-    const langPath = path.join(PUBLIC_DIR, '26.1.2', 'assets', 'minecraft', 'lang', 'zh_cn.json');
-    const lang = loadJsonFile(langPath, {});
+    const lang = loadJsonFile(SHOP_ZH_LANG_PATH, {});
     Object.keys(lang).forEach((key) => {
         if (!key.startsWith('item.minecraft.') && !key.startsWith('block.minecraft.')) {
             return;

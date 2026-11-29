@@ -2,7 +2,7 @@
 // 附魔光效（滚动 glint 叠加层，兼容 2D / 3D 图标）
 // ==========================================
 (function (global) {
-    const VERSION = '26.1.2';
+    const VERSION = '26.3';
     const GLINT_URL = `/${VERSION}/assets/minecraft/textures/misc/enchanted_glint_item.png`;
 
     const GLINT_ALWAYS = new Set([

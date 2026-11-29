@@ -80,7 +80,7 @@ interface PriceHistory {
   priceHistory: PricePoint[];
 }
 
-const GAME_ASSETS: string = '/26.1.2/assets/minecraft/';
+const GAME_ASSETS: string = '/26.3/assets/minecraft/';
 const SHOP_LETTERS: string[] = [''].concat('ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''));
 
 @Component

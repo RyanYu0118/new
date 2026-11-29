@@ -19,7 +19,7 @@ window.McIconConfig = window.McIconConfig || {
 window.LoadedTextureCache = window.LoadedTextureCache || new Set();
 
 const TextureConfig = {
-    version: '26.1.2',
+    version: '26.3',
     getBasePath: function() {
         return `/${this.version}/assets/minecraft/textures`;
     }

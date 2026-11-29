@@ -1,7 +1,7 @@
 // ==========================================
 // Minecraft 官方中文（zh_cn.json → item/block.minecraft.*）
 // ==========================================
-const MC_LANG_URL = '26.1.2/assets/minecraft/lang/zh_cn.json';
+const MC_LANG_URL = '26.3/assets/minecraft/lang/zh_cn.json';
 
 const EFFECT_ID_ALIASES = {
     infestation: 'infested',

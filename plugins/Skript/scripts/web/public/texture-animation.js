@@ -22,7 +22,7 @@
     let pointerY = null;
     let rafId = null;
 
-    const ASSET_VER = global.McTexturePackVersion || '26.1.2';
+    const ASSET_VER = global.McTexturePackVersion || '26.3';
     const POINTER_COMPASS_TILT_COS = Math.cos(Math.PI / 4);
     const DEVICE_COMPASS_SMOOTH_MS = 260;
     const DEVICE_COMPASS_MAX_DEG_PER_SEC = 180;

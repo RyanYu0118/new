@@ -2,7 +2,7 @@
 // Minecraft 物品 3D 图标（单 WebGL + 队列 + 缓存，仅渲染可见格子）
 // ==========================================
 (function (global) {
-    const VERSION = '26.1.2';
+    const VERSION = '26.3';
     const ASSET_BASE = `/${VERSION}/assets/minecraft`;
     const cfg = global.McIconConfig || {
         ICON_PX: Math.round(32 * 1.3),

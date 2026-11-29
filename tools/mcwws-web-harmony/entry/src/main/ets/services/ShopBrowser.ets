@@ -1,7 +1,7 @@
 import { webview } from '@kit.ArkWeb';
 import { ORIGIN } from './Api';
 
-export const SHOP_BROWSER_URL: string = ORIGIN + '/native-shop.html?v=1';
+export const SHOP_BROWSER_URL: string = ORIGIN + '/native-shop.html?v=2';
 
 export interface ItemPreview {
   source: string;
