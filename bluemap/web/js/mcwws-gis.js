@@ -461,6 +461,34 @@
         renderPanel();
     }
 
+    window.MCWWSGisLayerControls = (action, value, flag) => {
+        if (action === 'mapStyle') {
+            if (value !== 'original' && value !== 'simplified') return false;
+            applyMapRenderMode(value);
+            getBlueMapApp()?.mapViewer?.redraw?.();
+        } else if (action === 'layerSet') {
+            if (typeof flag !== 'boolean') return false;
+            switch (value) {
+                case 'info-toggle': setGisInfoEnabled(flag); break;
+                case 'show-road-names': setGisShowRoadNames(flag); break;
+                case 'show-building-names': setGisShowBuildingNames(flag); break;
+                case 'show-residence-bounds': setGisShowResidenceBounds(flag); break;
+                case 'render-above-320': setGisRenderAbove320(flag); break;
+                default: return false;
+            }
+        } else if (action !== 'layerRead') {
+            return false;
+        }
+        return {
+            simplified: isSimplifiedMapMode(),
+            infoEnabled: gisInfoEnabled,
+            roadNames: gisShowRoadNames,
+            buildingNames: gisShowBuildingNames,
+            residenceBounds: gisShowResidenceBounds,
+            above320: gisRenderAbove320
+        };
+    };
+
     function setGisInfoEnabled(enabled, persist = true) {
         if (!enabled && isSimplifiedMapMode()) {
             enabled = true;

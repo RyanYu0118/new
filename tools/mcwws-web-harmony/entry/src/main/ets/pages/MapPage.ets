@@ -82,6 +82,7 @@ struct MapAction {
   @Prop symbol: string = '';
   @Prop icon: Resource = $r('app.media.map_close');
   @Prop selected: boolean = false;
+  @Prop busy: boolean = false;
   @Prop wide: boolean = false;
   @Prop holdToAct: boolean = false;
   onAction: () => void = () => {};
@@ -157,7 +158,9 @@ struct MapAction {
             colors: [['#D8FFFFFF', 0], ['#57D0ECD7', 0.40], [Color.Transparent, 1]] })
           .opacity(this.pressed ? 0.72 : 0)
           .hitTestBehavior(HitTestMode.None).accessibilityLevel('no')
-        if (this.wide) {
+        if (this.busy) {
+          LoadingProgress().width(23).height(23).color(INK)
+        } else if (this.wide) {
           Row({ space: 9 }) {
             Image(this.icon).width(17).height(17).accessibilityLevel('no')
             Text(this.symbol).fontSize(15).fontColor(INK).layoutWeight(1)
@@ -178,7 +181,7 @@ struct MapAction {
     .shadow({ radius: this.pressed ? 10 : 0, color: '#669DCEAB', offsetX: 0, offsetY: 2 })
     .clip(true)
     .hitTestBehavior(HitTestMode.BLOCK_HIERARCHY)
-    .accessibilityText(this.label)
+    .accessibilityText(this.busy ? this.label + '，正在处理' : this.label)
     .onTouch(event => this.track(event))
     .onClick(() => {
       if (Date.now() >= this.suppressClickUntil) this.onAction();
@@ -213,6 +216,9 @@ export struct MapPage {
   @State maps: string[] = ['world', 'world_nether', 'world_the_end', 'dimensionalhome'];
   @State layer: LayerState | null = null;
   @State layerBusy: boolean = false;
+  @State layerPending: string = '';
+  @State layerError: string = '';
+  @State mapPending: string = '';
   @State authBusy: boolean = false;
   private controller: webview.WebviewController = new webview.WebviewController();
   private events: MapEvents = new MapEvents(id => void this.showMarker(id));
@@ -256,6 +262,7 @@ export struct MapPage {
         await this.readState();
         if (this.view.ready) {
           this.targetChanged();
+          if (this.sheetOpen && this.sheet === 'layers') void this.loadLayer();
           return;
         }
         await this.delay(250);
@@ -297,32 +304,44 @@ export struct MapPage {
 
   private async action(name: string): Promise<void> {
     if (!this.view.ready || (name === 'daynight' && (this.lightLockPending || this.view.locked))) return;
+    const tracked = name === 'mode' || name === 'night-vision' || name === 'daynight';
+    if (tracked && this.mapPending) return;
+    if (tracked) this.mapPending = name;
     try {
-      const ok = await this.script('click', name);
+      const ok = await Promise.race([this.script('click', name), this.delay(8000).then(() => false)]);
       if (ok === true) {
-        this.refreshState(name === 'night-vision' ? 0 : 360);
+        if (tracked) {
+          if (name !== 'night-vision') await this.delay(360);
+          await Promise.race([this.readState(), this.delay(8000)]);
+        } else {
+          this.refreshState();
+        }
         return;
       }
     } catch {
       // Navigation can invalidate the control.
+    } finally {
+      if (tracked) this.mapPending = '';
     }
     this.toast('此地图控件暂不可用');
   }
 
   private async lockLight(): Promise<void> {
-    if (!this.view.ready || this.lightLockPending) return;
+    if (!this.view.ready || this.lightLockPending || this.mapPending) return;
     this.lightLockPending = true;
+    this.mapPending = 'daynight';
     try {
-      if (await this.script('dayLock') !== true) {
+      if (await Promise.race([this.script('dayLock'), this.delay(8000).then(() => false)]) !== true) {
         this.toast('无法切换光照锁定');
         return;
       }
       await this.delay(860);
-      await this.readState();
+      await Promise.race([this.readState(), this.delay(8000)]);
     } catch {
       this.toast('无法切换光照锁定');
     } finally {
       this.lightLockPending = false;
+      this.mapPending = '';
     }
   }
 
@@ -472,18 +491,27 @@ export struct MapPage {
   private async updateLayer(action: string, name: string = '', value: boolean = false): Promise<void> {
     if (!this.view.ready || this.layerBusy) return;
     this.layerBusy = true;
+    this.layerPending = action === 'layerSet' ? name : action;
+    this.layerError = '';
     try {
-      let result = await this.script(action, name, value);
+      let result = await Promise.race([this.script(action, name, value), this.delay(8000).then(() => null)]);
       if (result === false) {
         await this.delay(480);
-        result = await this.script(action, name, value);
+        result = await Promise.race([this.script(action, name, value), this.delay(8000).then(() => null)]);
       }
-      if (typeof result !== 'boolean') this.layer = result as LayerState;
-      else this.toast('图层控件尚未就绪');
+      if (result !== null && typeof result !== 'boolean') {
+        this.layer = result as LayerState;
+        if (action === 'mapStyle' && this.layer.simplified !== (name === 'simplified')) {
+          this.layerError = '地图尚未切换，请重试。';
+        }
+      } else {
+        this.layerError = result === null ? '等待地图响应超时，请重试。' : '图层尚未就绪，请重试。';
+      }
     } catch {
-      this.toast('无法读取图层');
+      this.layerError = '无法应用图层，请重试。';
     } finally {
       this.layerBusy = false;
+      this.layerPending = '';
     }
   }
 
@@ -569,13 +597,31 @@ export struct MapPage {
     .onClick(handler)
   }
 
+  private layerFlag(name: string): boolean {
+    switch (name) {
+      case 'info-toggle': return this.layer?.infoEnabled === true;
+      case 'show-road-names': return this.layer?.roadNames === true;
+      case 'show-building-names': return this.layer?.buildingNames === true;
+      case 'show-residence-bounds': return this.layer?.residenceBounds === true;
+      case 'render-above-320': return this.layer?.above320 === true;
+      default: return false;
+    }
+  }
+
   @Builder
-  layerToggle(label: string, name: string, state: boolean, enabled: boolean = true) {
+  layerToggle(label: string, name: string) {
     Row({ space: 10 }) {
       Text(label).fontSize(16).fontColor(INK).layoutWeight(1)
-      Toggle({ type: ToggleType.Switch, isOn: state })
-        .enabled(enabled && this.layer !== null && !this.layerBusy)
-        .onChange(value => void this.updateLayer('layerSet', name, value))
+      if (this.layerPending === name) {
+        Text('应用中…').fontSize(13).fontColor(FADED)
+        LoadingProgress().width(22).height(22).color(INK)
+      } else {
+        Toggle({ type: ToggleType.Switch, isOn: this.layerFlag(name) })
+          .enabled(this.layer !== null && !this.layerBusy &&
+            (name !== 'info-toggle' || !this.layer?.simplified) &&
+            (!['show-road-names', 'show-building-names'].includes(name) || this.layer?.infoEnabled === true))
+          .onChange(value => { if (value !== this.layerFlag(name)) void this.updateLayer('layerSet', name, value); })
+      }
     }.width('100%').padding(12).backgroundColor(GLASS_TINT).borderRadius(15)
   }
 
@@ -647,18 +693,33 @@ export struct MapPage {
           .selected(Math.max(0, this.maps.indexOf(this.view.map)))
           .value(this.mapLabel(this.view.map))
           .width('100%').onSelect(index => this.switchDimension(this.maps[index]))
-        this.rowAction(this.layer?.simplified ? '切回原版地图' : '切换简化地图',
-          this.layer?.simplified ? '恢复地形和区块细节' : '白色背景，只显示地理信息',
-          () => void this.updateLayer('mapStyle', this.layer?.simplified ? 'original' : 'simplified'),
-          this.layer !== null && !this.layerBusy)
-        this.layerToggle('地理信息', 'info-toggle', this.layer?.infoEnabled ?? false, !this.layer?.simplified)
-        this.layerToggle('道路名称', 'show-road-names', this.layer?.roadNames ?? false,
-          this.layer?.infoEnabled === true)
-        this.layerToggle('建筑名称', 'show-building-names', this.layer?.buildingNames ?? false,
-          this.layer?.infoEnabled === true)
-        this.layerToggle('领地范围', 'show-residence-bounds', this.layer?.residenceBounds ?? false)
-        this.layerToggle('渲染 Y=320 以上方块', 'render-above-320', this.layer?.above320 ?? false)
-        if (this.layerBusy) Text('正在应用图层').fontColor(FADED).fontSize(13)
+        Button({ type: ButtonType.Normal }) {
+          Row({ space: 10 }) {
+            Column({ space: 4 }) {
+              Text(this.layerPending === 'mapStyle' ?
+                (this.layer?.simplified ? '正在切回原版地图…' : '正在切换简化地图…') :
+                (this.layer?.simplified ? '切回原版地图' : '切换简化地图')).fontSize(16).fontColor(INK)
+              Text(this.layerPending === 'mapStyle' ? '等待地图响应' :
+                (this.layer ? (this.layer.simplified ? '当前：简化地图' : '当前：原版地图') : '等待读取当前地图样式'))
+                .fontSize(13).fontColor(FADED)
+            }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+            if (this.layerPending === 'mapStyle') LoadingProgress().width(22).height(22).color(INK)
+            else Text('›').fontSize(22).fontColor(FADED)
+          }.width('100%')
+        }.width('100%').padding(13).borderRadius(16).backgroundColor(GLASS_TINT)
+          .enabled(this.view.ready && !this.layerBusy)
+          .onClick(() => void this.updateLayer('mapStyle', this.layer?.simplified ? 'original' : 'simplified'))
+        if (this.layerPending === 'layerRead') {
+          Text('正在读取图层设置…').fontColor(FADED).fontSize(13)
+        } else if (this.layerError) {
+          Text(this.layerError).fontColor(FADED).fontSize(13)
+          if (!this.layer) this.rowAction('重新读取图层', '', () => void this.loadLayer())
+        }
+        this.layerToggle('地理信息', 'info-toggle')
+        this.layerToggle('道路名称', 'show-road-names')
+        this.layerToggle('建筑名称', 'show-building-names')
+        this.layerToggle('领地范围', 'show-residence-bounds')
+        this.layerToggle('渲染 Y=320 以上方块', 'render-above-320')
         this.rowAction('专业 GIS 编辑', '编辑标注、道路、区域和三维体块', () => void this.launchEditor())
         if (this.view.canFly) {
           this.rowAction(this.view.mode === '飞行' ? '退出自由飞行' : '自由飞行', '使用触屏方向键移动', () => {
@@ -694,7 +755,7 @@ export struct MapPage {
       (this.view.night ? '切换日景' : '切换夜景') + '，长按锁定当前光照',
       icon: this.view.locked ? $r('app.media.map_light_lock') :
         this.view.night ? $r('app.media.map_moon') : $r('app.media.map_sun'),
-      selected: this.view.locked, holdToAct: true,
+      selected: this.view.locked, holdToAct: true, busy: this.mapPending === 'daynight',
       onAction: () => void this.action('daynight'), onHold: () => void this.lockLight() })
   }
 
@@ -746,10 +807,12 @@ export struct MapPage {
                 MapAction({ label: '维度与图层', icon: $r('app.media.map_layers'),
                   onAction: () => this.openSheet('layers') })
                 MapAction({ label: '复位朝北', icon: $r('app.media.map_north'), onAction: () => void this.action('compass') })
-                MapAction({ label: '切换地图视角', symbol: this.view.mode, onAction: () => void this.action('mode') })
+                MapAction({ label: '切换地图视角', symbol: this.view.mode, busy: this.mapPending === 'mode',
+                  onAction: () => void this.action('mode') })
                 this.dayNightControl()
                 MapAction({ label: this.view.nightVision ? '关闭夜视' : '开启夜视', icon: $r('app.media.map_night_vision'),
-                  selected: this.view.nightVision, onAction: () => void this.action('night-vision') })
+                  selected: this.view.nightVision, busy: this.mapPending === 'night-vision',
+                  onAction: () => void this.action('night-vision') })
                 MapAction({ label: '定位玩家', icon: $r('app.media.map_locate'), selected: this.view.following,
                   onAction: () => void this.playerAction(false) })
                 MapAction({ label: '全屏地图', icon: $r('app.media.map_fullscreen'), onAction: this.onToggleClean })
@@ -786,6 +849,7 @@ export struct MapPage {
         .javaScriptProxy({ object: this.events, name: 'MCWWSNativeMap', methodList: ['marker'],
           controller: this.controller })
         .onPageBegin(() => {
+          this.layer = null;
           this.sequence++;
           this.view = INITIAL_STATE;
           this.failed = false;

@@ -49,7 +49,7 @@ export const MAP_RUNTIME: string = `
       const input = q('#mcwws-gis-layer-dialog [data-gis-' + key + ']');
       if (input) data[switches[key]] = input.checked;
     }
-    data.simplified = !!q('#mcwws-gis-layer-dialog [data-map-mode="simplified"].is-active');
+    data.simplified = document.body.classList.contains('mcwws-map-simplified-mode');
     return data;
   }
 
@@ -135,6 +135,9 @@ export const MAP_RUNTIME: string = `
       return true;
     }
     if (action === 'layerRead' || action === 'layerSet' || action === 'mapStyle' || action === 'editor') {
+      if (action !== 'editor' && typeof window.MCWWSGisLayerControls === 'function') {
+        return window.MCWWSGisLayerControls(action, value, flag);
+      }
       if (!openLayers()) return false;
       if (action === 'editor') {
         document.body.classList.add('mcwws-mobile-editor');
