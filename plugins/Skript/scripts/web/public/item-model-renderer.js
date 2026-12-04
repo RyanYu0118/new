@@ -190,6 +190,7 @@
     function iconForce2dFlatIcon(id) {
         if (!id) return false;
         const nid = normalizeId(id);
+        if (global.isMcSignItemId && global.isMcSignItemId(nid)) return true;
         if (global.isMcBedItemId && global.isMcBedItemId(nid)) return true;
         if (global.isMcBannerItemId && global.isMcBannerItemId(nid)) return true;
         if (global.isMcCopperGolemStatueItemId && global.isMcCopperGolemStatueItemId(nid)) return true;

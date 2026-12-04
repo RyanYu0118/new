@@ -264,10 +264,18 @@ window.isMcCakeItemId = function(id) {
     return n === 'cake';
 };
 
+window.isMcSignItemId = function(id) {
+    return /^(?:minecraft:)?[a-z0-9_]+_sign$/.test(String(id || '').toLowerCase().replace(/-/g, '_'));
+};
+
 /** 2D 图标贴图 URL 列表（玻璃板仅 block，避免误请求 item/glass_pane 等） */
 window.flatTextureUrlsForItem = function(itemId) {
     const base = TextureConfig.getBasePath();
     const smartId = window.getSmartId(itemId);
+    if (window.isMcSignItemId(itemId)) {
+        const signId = smartId.replace(/^minecraft:/, '').replace(/_wall(_hanging)?_sign$/, '$1_sign');
+        return [`${base}/item/${signId}.png`, `${base}/item/barrier.png`];
+    }
     if (window.isMcCakeItemId && window.isMcCakeItemId(itemId)) {
         return [`${base}/item/cake.png`, `${base}/item/barrier.png`];
     }
